@@ -6,3 +6,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Pinned to a fork's commit (the SD card's multi-block reads and
+      # writes, BlairLeduc/picocalc-text-starter PR 47) until Blair releases
+      # it; then this goes back to his repository and this ignore goes.
+      - dependency-name: "modules/picocalc-text-starter"
