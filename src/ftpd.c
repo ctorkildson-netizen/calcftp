@@ -141,15 +141,61 @@ static bool dated(const FILINFO *fi)
 	return m >= 1 && m <= 12 && d >= 1;
 }
 
-/* an MLSD/MLST fact line (RFC 3659): type, size, and modify if the file has
-   a real date; then the name */
+static int utc_offset_min;		/* the card's clock less UTC */
+
+void ftpd_set_utc_offset(int minutes)
+{
+	utc_offset_min = minutes;
+}
+
+/* days since 1970-01-01, and back (H. Hinnant's civil-date algorithms) */
+static long days_from_civil(int y, unsigned m, unsigned d)
+{
+	y -= m <= 2;
+	long era = (y >= 0 ? y : y - 399) / 400;
+	unsigned yoe = (unsigned)(y - era * 400);
+	unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+	unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	return era * 146097 + (long)doe - 719468;
+}
+
+static void civil_from_days(long z, int *y, unsigned *m, unsigned *d)
+{
+	z += 719468;
+	long era = (z >= 0 ? z : z - 146096) / 146097;
+	unsigned doe = (unsigned)(z - era * 146097);
+	unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+	unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+	unsigned mp = (5 * doy + 2) / 153;
+	*d = doy - (153 * mp + 2) / 5 + 1;
+	*m = mp < 10 ? mp + 3 : mp - 9;
+	*y = (int)(yoe + era * 400) + (*m <= 2);
+}
+
+/* a file's date as RFC 3659 wants it, YYYYMMDDHHMMSS in UTC: FatFs keeps
+   the card's local time */
+static void utc_stamp(char *s, size_t n, const FILINFO *fi)
+{
+	long t = days_from_civil(1980 + (fi->fdate >> 9), (fi->fdate >> 5) & 15, fi->fdate & 31) * 86400L
+		 + (fi->ftime >> 11) * 3600L + ((fi->ftime >> 5) & 63) * 60L + (fi->ftime & 31) * 2
+		 - utc_offset_min * 60L;
+	long days = t >= 0 ? t / 86400 : (t - 86399) / 86400, sod = t - days * 86400;
+	int y;
+	unsigned m, d;
+	civil_from_days(days, &y, &m, &d);
+	snprintf(s, n, "%04d%02u%02u%02ld%02ld%02ld", y, m, d, sod / 3600, sod / 60 % 60, sod % 60);
+}
+
+/* an MLSD/MLST fact line (RFC 3659): type, size, and modify (in UTC) if the
+   file has a real date; then the name */
 static int facts(char *l, size_t size, const FILINFO *fi, const char *name)
 {
 	char mod[32] = "";
-	if (dated(fi))
-		snprintf(mod, sizeof mod, "modify=%04u%02u%02u%02u%02u%02u;",
-			 1980 + (fi->fdate >> 9), (fi->fdate >> 5) & 15, fi->fdate & 31,
-			 fi->ftime >> 11, (fi->ftime >> 5) & 63, (fi->ftime & 31) * 2);
+	if (dated(fi)) {
+		char t[16];
+		utc_stamp(t, sizeof t, fi);
+		snprintf(mod, sizeof mod, "modify=%s;", t);
+	}
 	return snprintf(l, size, "type=%s;size=%lu;%s %s\r\n",
 			(fi->fattrib & AM_DIR) ? "dir" : "file", (unsigned long)fi->fsize, mod, name);
 }
@@ -367,8 +413,11 @@ static void command(char *l)
 		if (!strcmp(p, "/") || f_stat(p, &fi) != FR_OK || (fi.fattrib & AM_DIR)) { reply("550 No such file"); return; }
 		if (l[0] == 'S') reply("213 %lu", (unsigned long)fi.fsize);
 		else if (!dated(&fi)) reply("550 It has no date");
-		else reply("213 %04u%02u%02u%02u%02u%02u", 1980 + (fi.fdate >> 9), (fi.fdate >> 5) & 15, fi.fdate & 31,
-			   fi.ftime >> 11, (fi.ftime >> 5) & 63, (fi.ftime & 31) * 2);
+		else {
+			char t[16];
+			utc_stamp(t, sizeof t, &fi);
+			reply("213 %s", t);
+		}
 		return;
 	}
 	if (!strcmp(l, "DELE")) {

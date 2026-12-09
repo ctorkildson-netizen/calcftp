@@ -304,6 +304,11 @@ int main(void)
 	const char *clock_colour = NULL;
 	bool ok = net_join(dots, NULL, why, sizeof why);
 	if (ok) clock_colour = set_clock(clock_note, sizeof clock_note);
+	{
+		int64_t utc;
+		int off;
+		if (picocalc_shell_time(&utc, &off)) ftpd_set_utc_offset(off);
+	}
 	ok = ok && ftpd_start(21, user, password, on_event, NULL, why, sizeof why);
 	if (!ok) {
 		status(ST_ERROR, why);

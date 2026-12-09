@@ -37,5 +37,8 @@ bool ftpd_start(uint16_t port, const char *user, const char *password,
 void ftpd_poll(void);
 bool ftpd_busy(void);		/* a client is connected */
 void ftpd_stop(void);
+/* How far the card's clock, which dates its files, is ahead of UTC, in
+   minutes (0 unless told): MDTM and MLSD give times in UTC (RFC 3659) */
+void ftpd_set_utc_offset(int minutes);
 
 #endif

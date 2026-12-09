@@ -38,6 +38,7 @@ try:
     data = bytes(random.Random(1).getrandbits(8) for _ in range(300_000))
     f.cwd("docs"); check(f.pwd() == "/docs", "CWD into a folder")
     f.storbinary("STOR big.bin", io.BytesIO(data))
+    check(f.sendcmd("MDTM big.bin") == "213 20261123200000", "MDTM in UTC: noon on the card, eight hours behind, is 20:00")
     b = io.BytesIO(); f.retrbinary("RETR big.bin", b.write)
     check(b.getvalue() == data, "300 KB up and back, intact")
     f.storbinary("APPE big.bin", io.BytesIO(b"tail")); check(f.size("big.bin") == len(data) + 4, "APPE")
