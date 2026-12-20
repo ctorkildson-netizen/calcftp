@@ -60,11 +60,10 @@ each pinned to a release:
 
 - Blair Leduc's [picocalc-text-starter](https://github.com/BlairLeduc/picocalc-text-starter)
   (screen, keyboard, SD card) and [picocalc-shell](https://github.com/BlairLeduc/picocalc-shell)
-  (the `ntp.cfg` parser, the clock, returning to the shell). For now the
-  text starter comes from [a fork](https://github.com/ctorkildson-netizen/picocalc-text-starter/tree/sd-multiblock):
-  his v0.17 plus multi-block SD reads and writes
+  (the `ntp.cfg` parser, the clock, returning to the shell). The text
+  starter is v0.18, the first release with multi-block SD reads and writes
   ([PR 47](https://github.com/BlairLeduc/picocalc-text-starter/pull/47)), which make
-  uploads about 2.7 times as fast. It goes back to his own once he releases it;
+  uploads about 2.7 times as fast;
 - [picocalc-extras](https://github.com/ctorkildson-netizen/picocalc-extras):
   `net/` (Wi-Fi, TCP with listening, the time), `fatfs/` and `screenshot/`.
 
